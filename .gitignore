@@ -7,7 +7,7 @@
 # =========================
 # Large Files
 # =========================
-
+/makara/sensor_values_outputs/
 
 # =========================
 # R-specific Files

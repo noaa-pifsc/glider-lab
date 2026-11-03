@@ -1,0 +1,7 @@
+organization_code,deployment_code,sensor_dataset_code,sensor_dataset_device_code,sensor_dataset_variable_code,sensor_dataset_json,sensor_dataset_uri,sensor_dataset_comments
+OSU,OSU_SG639_MHI_APR2023,TEMP_DATA,CTSAIL_298,TEMP_C,,gs://pifsc-1/glider/sg639_MHI_Apr2023/piloting/profiles/sg639_MHI_Apr2023_CTD.csv,Calibrated 2019/06/06
+OSU,OSU_SG639_MHI_APR2023,SALINITY_DATA,CTSAIL_298,SALINITY_PSU,,gs://pifsc-1/glider/sg639_MHI_Apr2023/piloting/profiles/sg639_MHI_Apr2023_CTD.csv,Calibrated 2019/06/06
+OSU,OSU_SG639_MHI_APR2023,DEPTH_DATA,KISTLER_4908115,DEPTH_M,,gs://pifsc-1/glider/sg639_MHI_Apr2023/piloting/profiles/sg639_MHI_Apr2023_CTD.csv,
+OSU,OSU_SG679_MHI_MAY2023,TEMP_DATA,CTSAIL_400,TEMP_C,,gs://pifsc-1/glider/sg679_MHI_May2023/piloting/profiles/sg679_MHI_May2023_CTD.csv,Calibrated 2020/11/06
+OSU,OSU_SG679_MHI_MAY2023,SALINITY_DATA,CTSAIL_400,SALINITY_PSU,,gs://pifsc-1/glider/sg679_MHI_May2023/piloting/profiles/sg679_MHI_May2023_CTD.csv,Calibrated 2020/11/06
+OSU,OSU_SG679_MHI_MAY2023,DEPTH_DATA,KISTLER_5292251,DEPTH_M,,gs://pifsc-1/glider/sg679_MHI_May2023/piloting/profiles/sg679_MHI_May2023_CTD.csv,
