@@ -1,48 +1,62 @@
+
 """
-reshape_glider_to_makara.py
+reshape_ctd_for_makara.py
 ============================
-PURPOSE
--------
-This script reads a glider CTD data file (wide format, one row per timestamp
-with multiple measurements across columns) and reshapes it into the long format
-required by the Makara database as sensor_values.csv.
+Reshape Seaglider CTD data from wide format to the long format required
+by the Makara database, producing an importable sensor_values.csv.
 
-Each row in the output represents ONE measurement value for ONE variable at
-ONE point in time — matching the structure Makara expects.
-
-HOW TO USE THIS SCRIPT
------------------------
-See the README section at the bottom of this file, or jump straight to
-"USER SETTINGS" below to configure it for your deployment.
-
-REQUIRED INPUT FILES
+Extended Description
 --------------------
-1. A glider CTD CSV file, e.g.:
-       sg639_MHI_Apr2023_CTD.csv
-   Expected columns (at minimum):
-       DateTime_UTC, Depth_m, Temperature_C, Salinity_PSU
+Reads a Seaglider CTD CSV file where each row is one timestamp and each
+measured variable (temperature, salinity, depth) is a separate column.
+Reshapes it so each row represents a single value for a single variable
+at a single point in time, matching the structure Makara expects for
+sensor_values. Rows with missing (NaN) values are dropped. Output is
+sorted by sensor type, then by timestamp within each sensor.
 
-2. The script itself does NOT need sensor_datasets.csv — the mapping from
-   CTD column names to Makara sensor_dataset_codes is defined in USER SETTINGS.
-
-OUTPUT
+Inputs
 ------
-   sensor_values.csv  — in the same folder as this script, ready to upload to Makara.
+MISSION_NAME : str
+    Seaglider mission string used to call the correct CTD CSV file (produced by
+    the Seaglider agate (MATLAB) pipeline and name the output file.
+    Expected columns: DateTime_UTC, Depth_m, Temperature_C, Salinity_PSU.
+    Datetime format expected: DD-Mon-YYYY HH:MM:SS (e.g. 11-Apr-2023 20:35:34).
 
-COLUMNS IN THE OUTPUT
----------------------
-   organization_code       : e.g. "OSU"
-   deployment_code         : e.g. "OSU_SG639_MHI_APR2023"
-   sensor_dataset_code     : one of TEMP_DATA, SALINITY_DATA, DEPTH_DATA
-   sensor_value_datetime   : ISO 8601 format, e.g. "2023-04-11T20:35:00"
-   sensor_value_value      : the numeric measurement
-   sensor_value_rejected   : always blank (empty) unless you flag bad data
-   sensor_value_comments   : always blank unless you add notes
+Outputs
+-------
+sensor_values_<mission>_<YYYYMMDD>.csv : csv
+    Long-format sensor values ready to upload to Makara. Contains one
+    row per timestamp and variable, with columns: organization_code,
+    deployment_code, sensor_dataset_code, sensor_value_datetime,
+    sensor_value_value, sensor_value_rejected, sensor_value_comments.
+    Multiple missions can be merged using merge_sensor_values.py to
+    import multiple datasets to Makara at once. 
 
-DEPENDENCIES
+Dependencies
 ------------
-   Python 3.8 or newer
-   pandas  (install with:  pip install pandas)
+pandas >= 1.3
+
+Notes
+-----
+USER SETTINGS at the top of the script must be updated for each new
+deployment: MISSION_NAME, ORGANIZATION_CODE, DEPLOYMENT_CODE, and
+VARIABLE_MAP should all be verified before running.
+
+Timestamps are output in ISO 8601 UTC format (e.g. 2023-04-11T20:35:34Z).
+
+References
+----------
+Makara lab manual : https://makara-462670382708.us-east4.run.app/docs/lab-manual/
+Glider lab        : https://noaa-pifsc.github.io/glider-lab/
+
+Authors
+-------
+Selene Fregosi <selene.fregosi@noaa.gov>
+With AI coding support from Claude.
+
+Created
+-------
+2026-11-03
 """
 
 # =============================================================================
@@ -50,48 +64,35 @@ DEPENDENCIES
 # =============================================================================
 import pandas as pd   # for reading and reshaping CSV data
 import os             # for building file paths
-
-
-# =============================================================================
-# USER SETTINGS  — edit these values to match your deployment
-# =============================================================================
-# --- Mission name (used to build file paths and Makara codes) ---
-MISSION_NAME = "sg679_MHI_May2023"
-
-# --- Input file ---
-# Full path OR just the filename if the CSV is in the same folder as this script.
-INPUT_CSV = MISSION_NAME + "_CTD.csv"
-
-# --- Output file ---
-# Where to write the reshaped data. By default it goes in the same folder.
-# OUTPUT_CSV = "sensor_values_sg639_MHI_Apr2023.csv"
 from datetime import datetime
-OUTPUT_CSV = "sensor_values_" + MISSION_NAME + "_" + datetime.now().strftime("%Y%m%d") + ".csv"
 
-# --- Makara identifiers for this deployment ---
-ORGANIZATION_CODE = "OSU"
-DEPLOYMENT_CODE   = "OSU" + MISSION_NAME.upper()
+# =============================================================================
+# USER SETTINGS  — edit these before each run
+# =============================================================================
 
-# --- Column name of the timestamp in the input file ---
-DATETIME_COLUMN = "DateTime_UTC"
+MISSION_NAME       = "sg679_MHI_May2023"
+ORGANIZATION_CODE  = "OSU"
+DEPLOYMENT_CODE    = ORGANIZATION_CODE.upper() + "_" + MISSION_NAME.upper()
+OUTPUT_DIR         = "sensor_values_outputs"
+DATETIME_COLUMN    = "DateTime_UTC"
+DATETIME_FORMAT    = "%Y-%m-%dT%H:%M:%SZ"
 
-# --- Mapping: input column name  →  Makara sensor_dataset_code ---
-# Left side  : the column name exactly as it appears in the glider CSV header
-# Right side : the sensor_dataset_code from Makara's sensor_datasets table
-#
-# Add or remove rows here if your deployment has different columns.
 VARIABLE_MAP = {
     "Temperature_C": "TEMP_DATA",
     "Salinity_PSU":  "SALINITY_DATA",
     "Depth_m":       "DEPTH_DATA",
 }
 
-# --- Datetime output format ---
-# ISO 8601 is the standard Makara expects.
-# "%Y-%m-%dT%H:%M:%S" produces e.g. "2023-04-11T20:35:00"
-# Change only if Makara ever requests a different format.
-DATETIME_FORMAT = "%Y-%m-%dT%H:%M:%S"
+# =============================================================================
+# DERIVED SETTINGS  — built automatically from USER SETTINGS above
+#                     edit only if file naming convention changes
+# =============================================================================
 
+INPUT_CSV = MISSION_NAME  + "_CTD.csv"
+
+OUTPUT_CSV = os.path.join(OUTPUT_DIR, 
+                          "sensor_values_" + MISSION_NAME + "_" 
+                          + datetime.now().strftime("%Y%m%d") + ".csv")
 
 # =============================================================================
 # HELPER FUNCTIONS
@@ -262,6 +263,8 @@ def main():
     # Step 1: Resolve input path (handles relative and absolute paths)
     script_dir = os.path.dirname(os.path.abspath(__file__))
     input_path = INPUT_CSV if os.path.isabs(INPUT_CSV) else os.path.join(script_dir, INPUT_CSV)
+    output_dir = OUTPUT_DIR if os.path.isabs(OUTPUT_DIR) else os.path.join(script_dir, OUTPUT_DIR)
+    os.makedirs(output_dir, exist_ok=True)
     output_path = OUTPUT_CSV if os.path.isabs(OUTPUT_CSV) else os.path.join(script_dir, OUTPUT_CSV)
 
     # Step 2: Load the raw glider data
@@ -301,118 +304,3 @@ def main():
 # not when another script imports it as a module.
 if __name__ == "__main__":
     main()
-
-
-# =============================================================================
-# README — STEP-BY-STEP INSTRUCTIONS FOR FIRST-TIME PYTHON USERS
-# =============================================================================
-"""
-HOW TO RUN THIS SCRIPT FROM SCRATCH
-=====================================
-
-STEP 1 — Install Python
-------------------------
-  If you don't have Python installed:
-  1. Go to https://www.python.org/downloads/
-  2. Click the yellow "Download Python 3.x.x" button.
-  3. Run the installer. On Windows, CHECK the box that says
-     "Add Python to PATH" before clicking Install.
-  4. After installation, open a terminal (see Step 2) and type:
-         python --version
-     You should see something like "Python 3.11.4".
-
-STEP 2 — Open a terminal
---------------------------
-  Windows : Press Win+R, type "cmd", press Enter.
-            Or search for "Command Prompt" in the Start menu.
-  Mac     : Press Cmd+Space, type "Terminal", press Enter.
-  Linux   : Press Ctrl+Alt+T, or search for "Terminal".
-
-STEP 3 — Install the pandas library
--------------------------------------
-  In the terminal, type exactly:
-      pip install pandas
-  Press Enter. You'll see text scrolling — that's normal.
-  Wait for the "Successfully installed" message.
-  (You only need to do this once on each computer.)
-
-STEP 4 — Put your files in one folder
----------------------------------------
-  Create a folder anywhere, e.g. "glider_makara" on your Desktop.
-  Put these two files into that folder:
-    • this script:   reshape_glider_to_makara.py
-    • the glider CSV: sg639_MHI_Apr2023_CTD.csv
-              (or whatever your input file is named)
-
-STEP 5 — Edit USER SETTINGS at the top of this script
---------------------------------------------------------
-  Open reshape_glider_to_makara.py in any text editor (Notepad on Windows,
-  TextEdit on Mac, or VS Code if you have it).
-
-  Find the section labelled "USER SETTINGS" and update:
-    INPUT_CSV        → the exact filename of your glider CSV
-    ORGANIZATION_CODE → e.g. "OSU"
-    DEPLOYMENT_CODE  → e.g. "OSU_SG679_MHI_MAY2023" for a different deployment
-    VARIABLE_MAP     → update if your column names differ
-
-  Save the file.
-
-STEP 6 — Navigate to your folder in the terminal
---------------------------------------------------
-  In the terminal, type:
-      cd path/to/your/folder
-  For example:
-      cd C:\\Users\\YourName\\Desktop\\glider_makara    (Windows)
-      cd ~/Desktop/glider_makara                        (Mac/Linux)
-  Tip: you can drag the folder onto the terminal window and it will
-  fill in the path for you on most systems.
-
-STEP 7 — Run the script
-------------------------
-  Type:
-      python reshape_glider_to_makara.py
-  Press Enter.
-
-  You should see progress messages like:
-      ========================================
-        Glider CTD → Makara sensor_values reshaper
-      ========================================
-      [1/4] Loading input data ...
-        Reading: sg639_MHI_Apr2023_CTD.csv
-        → Loaded 465,162 rows and 9 columns.
-      ...
-      ✓ Done! Upload sensor_values.csv to Makara.
-
-STEP 8 — Find your output
---------------------------
-  The file sensor_values.csv will appear in the same folder.
-  Open it in Excel or a text editor to verify it looks right,
-  then upload it to Makara.
-
-TROUBLESHOOTING
----------------
-  "python is not recognized" (Windows)
-      → Python is not on your PATH. Re-run the Python installer and
-        check "Add Python to PATH", or use "python3" instead of "python".
-
-  "ModuleNotFoundError: No module named 'pandas'"
-      → Run:  pip install pandas
-        If that fails, try:  pip3 install pandas
-
-  "FileNotFoundError: [Errno 2] No such file or directory"
-      → The script can't find your input file.
-        Make sure INPUT_CSV at the top of this script matches your file's
-        exact name (including capitalisation) and that the file is in the
-        same folder as the script.
-
-  "ValueError: These columns from VARIABLE_MAP were not found..."
-      → Your CTD file uses different column names.
-        Open the CSV in Excel, check the exact header names, and update
-        VARIABLE_MAP in USER SETTINGS to match.
-
-  Timestamps look wrong in the output
-      → Check DATETIME_FORMAT in USER SETTINGS.
-        The default "%Y-%m-%dT%H:%M:%S" handles "4/11/2023 20:35" input.
-        If your input format is different, pandas will usually auto-detect it,
-        but you can open an issue with the glider lab if needed.
-"""
