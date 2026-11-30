@@ -33,7 +33,7 @@ website:
 
     style: "docked"
     search: true
-    collapse-level: 1
+    collapse-level: 2
     contents:
       - href: index.qmd
         text: Home
@@ -45,8 +45,11 @@ website:
           text: Lab values & best practices
         - href: mission-prep.qmd
           text: Mission preparation
-        - href: data-management.qmd
-          text: Data management
+        - section: Data management
+          href: data-management.qmd
+          contents:
+          - href: makara.qmd
+            text: Makara processing
         - href: data-processing.qmd
           text: Data processing
       - section: Piloting
