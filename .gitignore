@@ -8,6 +8,8 @@
 # Large Files
 # =========================
 /makara/sensor_values_outputs/
+/makara/to_import/*
+!/makara/to_import/sensor_datasets.csv
 
 # =========================
 # R-specific Files

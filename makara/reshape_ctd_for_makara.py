@@ -24,13 +24,18 @@ MISSION_NAME : str
 
 Outputs
 -------
-sensor_values_<mission>_<YYYYMMDD>.csv : csv
-    Long-format sensor values ready to upload to Makara. Contains one
-    row per timestamp and variable, with columns: organization_code,
-    deployment_code, sensor_dataset_code, sensor_value_datetime,
-    sensor_value_value, sensor_value_rejected, sensor_value_comments.
-    Multiple missions can be merged using merge_sensor_values.py to
-    import multiple datasets to Makara at once. 
+sensor_values_outputs/sensor_values_<mission>_<YYYYMMDD>.csv : csv
+    Dated archive copy of the long-format sensor values, saved to
+    OUTPUT_DIR. Contains one row per timestamp and variable, with
+    columns: organization_code, deployment_code, sensor_dataset_code,
+    sensor_value_datetime, sensor_value_value, sensor_value_rejected,
+    sensor_value_comments. Multiple missions can be merged using
+    merge_sensor_values.py before importing to Makara.
+
+to_import/sensor_values.csv : csv
+    Import-ready copy saved to the to_import/ folder alongside
+    sensor_datasets.csv. Overwritten each run. This is the file
+    uploaded to Makara.
 
 Dependencies
 ------------
@@ -39,8 +44,8 @@ pandas >= 1.3
 Notes
 -----
 USER SETTINGS at the top of the script must be updated for each new
-deployment: MISSION_NAME, ORGANIZATION_CODE, DEPLOYMENT_CODE, and
-VARIABLE_MAP should all be verified before running.
+deployment: MISSION_NAME, ORGANIZATION_CODE, and VARIABLE_MAP should
+all be verified before running. DEPLOYMENT_CODE is derived automatically.
 
 Timestamps are output in ISO 8601 UTC format (e.g. 2023-04-11T20:35:34Z).
 
@@ -56,7 +61,7 @@ With AI coding support from Claude.
 
 Created
 -------
-2026-11-03
+2026-11-30
 """
 
 # =============================================================================
@@ -72,8 +77,8 @@ from datetime import datetime
 
 MISSION_NAME       = "sg679_MHI_May2023"
 ORGANIZATION_CODE  = "OSU"
-DEPLOYMENT_CODE    = ORGANIZATION_CODE.upper() + "_" + MISSION_NAME.upper()
 OUTPUT_DIR         = "sensor_values_outputs"
+
 DATETIME_COLUMN    = "DateTime_UTC"
 DATETIME_FORMAT    = "%Y-%m-%dT%H:%M:%SZ"
 
@@ -88,11 +93,14 @@ VARIABLE_MAP = {
 #                     edit only if file naming convention changes
 # =============================================================================
 
-INPUT_CSV = MISSION_NAME  + "_CTD.csv"
+DEPLOYMENT_CODE    = ORGANIZATION_CODE.upper() + "_" + MISSION_NAME.upper()
 
-OUTPUT_CSV = os.path.join(OUTPUT_DIR, 
+INPUT_CSV = os.path.join("input_ctd_csvs", MISSION_NAME  + "_CTD.csv")
+
+OUTPUT_CSV_ARCHIVE = os.path.join(OUTPUT_DIR, 
                           "sensor_values_" + MISSION_NAME + "_" 
                           + datetime.now().strftime("%Y%m%d") + ".csv")
+OUTPUT_CSV_IMPORT = os.path.join("to_import", "sensor_values.csv")
 
 # =============================================================================
 # HELPER FUNCTIONS
@@ -246,6 +254,9 @@ def save_output(df, output_path):
     output_path : str
         Where to write the CSV.
     """
+    # make directory if needed
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+
     df.to_csv(output_path, index=False)
     print(f"\n  ✓ Saved: {output_path}")
     print(f"    ({len(df):,} rows × {len(df.columns)} columns)")
@@ -263,9 +274,14 @@ def main():
     # Step 1: Resolve input path (handles relative and absolute paths)
     script_dir = os.path.dirname(os.path.abspath(__file__))
     input_path = INPUT_CSV if os.path.isabs(INPUT_CSV) else os.path.join(script_dir, INPUT_CSV)
-    output_dir = OUTPUT_DIR if os.path.isabs(OUTPUT_DIR) else os.path.join(script_dir, OUTPUT_DIR)
-    os.makedirs(output_dir, exist_ok=True)
-    output_path = OUTPUT_CSV if os.path.isabs(OUTPUT_CSV) else os.path.join(script_dir, OUTPUT_CSV)
+    output_path_archive = (
+        OUTPUT_CSV_ARCHIVE if os.path.isabs(OUTPUT_CSV_ARCHIVE)
+        else os.path.join(script_dir, OUTPUT_CSV_ARCHIVE)
+    )
+    output_path_import = (
+        OUTPUT_CSV_IMPORT if os.path.isabs(OUTPUT_CSV_IMPORT)
+        else os.path.join(script_dir, OUTPUT_CSV_IMPORT)
+    )
 
     # Step 2: Load the raw glider data
     print("\n[1/4] Loading input data ...")
@@ -286,9 +302,10 @@ def main():
         dt_format=DATETIME_FORMAT,
     )
 
-    # Step 5: Save the result
+    # Step 5: Save the result - one with mission/date to archive, one to import
     print("\n[4/4] Saving output ...")
-    save_output(df_long, output_path)
+    save_output(df_long, output_path_archive)
+    save_output(df_long, output_path_import)
 
     # Step 6: Print a preview so you can sanity-check the output
     print("\n--- Preview of first 6 rows ---")
@@ -296,7 +313,7 @@ def main():
     print("\n--- Row counts by sensor_dataset_code ---")
     print(df_long["sensor_dataset_code"].value_counts().to_string())
 
-    print("\n✓ Done! Upload", os.path.basename(output_path), "to Makara.")
+    print(f"\n✓ Done reshaping {MISSION_NAME}.")
     print("=" * 60)
 
 
